@@ -63,30 +63,6 @@ class FetchResult:
     content_type: str
 
 
-def _detect_encoding(raw: bytes, header_encoding: str | None) -> str:
-    """推断响应编码。
-
-    流式读取后 response.content 已被消费，不能再访问 response.apparent_encoding
-    （会抛出 RuntimeError），因此直接从原始字节判断：响应头 → BOM → meta → UTF-8/GB18030 试解码。
-    """
-
-    if header_encoding and header_encoding.lower() not in {"iso-8859-1", "ascii"}:
-        return header_encoding
-    if raw.startswith(b"\xef\xbb\xbf"):
-        return "utf-8-sig"
-    head = raw[:4096].decode("ascii", errors="ignore")
-    match = re.search(r"""charset\s*=\s*["']?\s*([\w-]+)""", head, re.I)
-    if match:
-        return match.group(1)
-    for candidate in ("utf-8", "gb18030"):
-        try:
-            raw.decode(candidate)
-            return candidate
-        except UnicodeDecodeError:
-            continue
-    return "utf-8"
-
-
 def _fetch(url: str, timeout: int, max_bytes: int) -> FetchResult:
     """抓取网页，逐跳校验重定向，限制响应体大小。"""
 
@@ -145,7 +121,17 @@ def _fetch(url: str, timeout: int, max_bytes: int) -> FetchResult:
         response.close()
 
         raw = b"".join(chunks)
-        encoding = _detect_encoding(raw, response.encoding)
+        encoding = response.encoding
+        if not encoding or encoding.lower() in {"iso-8859-1", "ascii"}:
+            # 响应体已经通过 iter_content 消费，不能再访问 response.content；
+            # 直接对已下载的原始字节做编码检测。
+            try:
+                import chardet
+
+                detected = chardet.detect(raw[:100_000]).get("encoding")
+            except Exception:
+                detected = None
+            encoding = detected or "utf-8"
         html = raw.decode(encoding, errors="replace")
         return FetchResult(final_url=safe_url, html=html, content_type=content_type)
 
@@ -206,16 +192,17 @@ def _meta(soup: BeautifulSoup) -> dict:
 
 
 def _strip_noise(soup: BeautifulSoup) -> None:
-    for tag in soup.find_all(_NOISE_TAGS):
+    for tag in list(soup.find_all(_NOISE_TAGS)):
         tag.decompose()
-    for element in soup.find_all(True):
-        # 父节点被 decompose 后，子节点会变成已销毁状态（attrs 为 None），需要跳过
-        if not getattr(element, "attrs", None):
+    # 先固化节点列表：删除父节点后，其后代可能已被连带分解，
+    # 继续遍历实时生成器会访问到 attrs=None 的失效节点。
+    for element in list(soup.find_all(True)):
+        if getattr(element, "attrs", None) is None:
             continue
-        raw_class = element.get("class") or []
-        class_text = raw_class if isinstance(raw_class, str) else " ".join(raw_class)
-        identifier = f"{element.get('id') or ''} {class_text}".lower()
-        if identifier.strip() and any(hint in identifier for hint in _NOISE_HINTS):
+        identifier = " ".join(
+            filter(None, [element.get("id") or "", " ".join(element.get("class") or [])])
+        ).lower()
+        if identifier and any(hint in identifier for hint in _NOISE_HINTS):
             # 避免误删正文容器：仅删除明显是噪音且文本量较小的节点
             if len(element.get_text(strip=True)) < 2000:
                 element.decompose()
