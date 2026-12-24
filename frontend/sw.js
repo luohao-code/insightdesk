@@ -3,7 +3,7 @@
  * 策略：网络优先，失败时回退缓存；API 请求不缓存。
  */
 
-const CACHE_NAME = "insightdesk-shell-v2";
+const CACHE_NAME = "insightdesk-shell-v3";
 
 const PRECACHE = [
   "./",
