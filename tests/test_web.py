@@ -149,3 +149,36 @@ def test_extract_non_html_is_rejected(client, monkeypatch):
     response = client.post("/api/web/extract", json={"url": "https://example.com/api"})
     assert response.status_code == 400
     assert "响应类型" in response.json()["detail"]
+
+
+class StreamedResponse:
+    """无 charset 响应头的流式响应：读取后访问 apparent_encoding 会抛异常。"""
+
+    def __init__(self, raw: bytes, headers: dict):
+        self._raw = raw
+        self.status_code = 200
+        self.headers = headers
+        self.encoding = "ISO-8859-1"
+
+    def iter_content(self, chunk_size=65536):
+        yield self._raw
+
+    def close(self):
+        return None
+
+    @property
+    def apparent_encoding(self):
+        raise RuntimeError("The content for this response was already consumed")
+
+
+def test_extract_without_charset_and_nested_noise(client, monkeypatch):
+    html = HTML.replace("<title>", '<meta charset="utf-8" /><title>') + (
+        '<div class="nav"><div class="nav-inner"><a href="/x">导航</a></div></div>'
+    )
+    response = StreamedResponse(html.encode("utf-8"), {"Content-Type": "text/html"})
+    monkeypatch.setattr(web_extract_service.requests, "get", lambda *args, **kwargs: response)
+    result = client.post("/api/web/extract", json={"url": "https://example.com/article"})
+    assert result.status_code == 200, result.text
+    payload = result.json()
+    assert payload["title"] == "识文台项目介绍"
+    assert "OCR" in payload["content"]
