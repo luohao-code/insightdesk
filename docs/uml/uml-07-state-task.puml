@@ -1,0 +1,24 @@
+@startuml uml-07-state-task
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 150
+
+state "任务项 Task（FR-04 / tasks 表）" as Task {
+  [*] --> pending : 随批次创建
+  pending --> running : 工作线程取出执行
+  running --> succeeded : 识别成功（succeeded 原子 +1）
+  running --> failed : 重试耗尽仍失败（failed 原子 +1）
+  pending --> cancelled : 批次取消
+  failed --> pending : 失败项重试 POST .../retry
+  succeeded --> [*]
+  failed --> [*]
+  cancelled --> [*]
+}
+
+note bottom of Task
+  重试默认 2 次，采用指数退避
+  记录 attempts / error / duration_ms
+  单任务异常不向上抛出，不影响同批次其它任务
+end note
+@enduml

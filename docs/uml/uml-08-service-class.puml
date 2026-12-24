@@ -1,0 +1,35 @@
+@startuml uml-08-service-class
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 150
+skinparam classAttributeIconSize 0
+hide empty methods
+hide circle
+
+package "控制类（services）" #F3FBF5 {
+  class OcrService <<control>>
+  class TaskService <<control>>
+  class AIService <<control>>
+  class WebExtractService <<control>>
+  class HistoryService <<control>>
+  class ExportService <<control>>
+  class SettingsService <<control>>
+}
+
+package "策略接口与实现（providers）" #FFF8F0 {
+  interface OCRProvider <<interface>>
+  interface AIProvider <<interface>>
+  class "Mock / RapidOCR\n百度 / 腾讯" as OcrImpl
+  class "Mock / OpenAI 兼容" as AiImpl
+}
+
+OcrService --> OCRProvider : 识别
+AIService --> AIProvider : 生成
+OcrImpl ..|> OCRProvider
+AiImpl ..|> AIProvider
+TaskService --> OcrService : 批量调度
+AIService --> HistoryService : 写入文档
+WebExtractService --> HistoryService : 转文字资产
+ExportService --> HistoryService : 读取文档
+@enduml

@@ -1,0 +1,66 @@
+@startuml uml-01-use-case
+left to right direction
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam dpi 150
+skinparam packageStyle rectangle
+skinparam nodesep 10
+skinparam ranksep 20
+skinparam usecase {
+  BackgroundColor #F5F8FF
+  BorderColor #3B6FB6
+  ArrowColor #4A6FA5
+}
+skinparam actor {
+  BackgroundColor #FFF4E0
+  BorderColor #C58B2A
+}
+skinparam rectangle {
+  BorderColor #2F5D8A
+  BackgroundColor #FCFDFF
+}
+
+actor "用户" as User
+actor "OCR 引擎" as Ocr
+actor "AI 服务" as Ai
+actor "目标网站 /\n系统浏览器" as Web
+
+rectangle "识文台 InsightDesk 用例图" {
+  usecase "UC-01 导入图片" as UC01
+  usecase "UC-02 识别文字" as UC02
+  usecase "UC-03 编辑与复制" as UC03
+  usecase "UC-04 批量任务" as UC04
+  usecase "UC-05 AI 智能处理" as UC05
+  usecase "UC-06 历史检索" as UC06
+  usecase "UC-07 导出结果" as UC07
+  usecase "UC-08 网页提取" as UC08
+  usecase "UC-09 自动打开网页" as UC09
+  usecase "UC-10 设置中心" as UC10
+  usecase "UC-11 统计看板" as UC11
+  usecase "UC-12 系统运维" as UC12
+}
+
+User --> UC01
+User --> UC02
+User --> UC03
+User --> UC04
+User --> UC05
+User --> UC06
+User --> UC07
+User --> UC08
+User --> UC09
+User --> UC10
+User --> UC11
+User --> UC12
+
+UC04 .> UC02 : <<include>>
+UC08 .> UC06 : <<include>>
+UC08 .> UC09 : <<include>>
+
+UC02 --> Ocr
+UC04 --> Ocr
+UC05 --> Ai
+UC08 --> Web
+UC09 --> Web
+@enduml

@@ -1,0 +1,34 @@
+@startuml uml-02-sequence-ocr
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 150
+skinparam sequenceMessageAlign center
+skinparam participantPadding 6
+autonumber
+
+actor "用户" as U
+participant "前端 OCR 页" as FE
+participant "routes_ocr\nimage_service" as API
+participant "ocr_service\nProvider" as OCRS
+database "SQLite\ndocuments" as DB
+
+U -> FE : 选择 / 粘贴图片
+FE -> API : POST /api/ocr/upload
+API -> API : 校验并保存图片
+API --> FE : 返回 image_id 与预览
+U -> FE : 点击“识别”
+FE -> API : POST /api/ocr/recognize
+API -> OCRS : 按注册表选择引擎并识别
+OCRS -> OCRS : 不可用时回退 mock
+OCRS --> API : text / confidence
+API -> DB : 写入 documents
+API --> FE : 识别结果
+FE --> U : 可编辑文本，自动保存
+opt AI 加工
+  U -> FE : 选择动作
+  FE -> API : POST /api/ai/process
+  API -> DB : 调用 AI 并记录 ai_runs
+  API --> FE : 处理结果
+end
+@enduml

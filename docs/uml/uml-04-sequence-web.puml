@@ -1,0 +1,41 @@
+@startuml uml-04-sequence-web
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 150
+skinparam sequenceMessageAlign center
+skinparam participantPadding 6
+autonumber
+
+actor "用户" as U
+participant "前端网页页" as FE
+participant "routes_web\nweb_extract_service" as SVC
+participant "security\nvalidate_public_url" as SEC
+participant "目标网站" as WEB
+database "SQLite\nweb_extractions" as DB
+participant "浏览器" as BR
+
+U -> FE : 输入 URL，开启自动打开
+FE -> SVC : POST /api/web/extract
+SVC -> SEC : 校验 URL
+SEC -> SEC : 协议/端口/内网 IP
+alt 非法 URL 或内网地址
+  SEC --> SVC : SecurityError
+  SVC --> FE : 400，不发起请求
+else 校验通过
+  SVC -> WEB : GET（逐跳校验，≤3MB）
+  WEB --> SVC : HTML
+  SVC -> SVC : 抽取正文与元数据
+  SVC -> DB : save 时写 web_extractions
+  alt 桌面模式
+    SVC -> BR : webbrowser.open
+    SVC --> FE : auto_opened=true
+  else Web 模式
+    SVC --> FE : auto_opened=false
+  end
+  opt auto_opened=false
+    FE -> BR : 新标签页打开 final_url
+  end
+  FE --> U : 展示正文并打开原网页
+end
+@enduml

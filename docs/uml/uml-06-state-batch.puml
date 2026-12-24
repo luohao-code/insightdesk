@@ -1,0 +1,29 @@
+@startuml uml-06-state-batch
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 150
+
+state "批次 Batch（FR-04 / batches 表）" as Batch {
+  [*] --> queued : POST /api/tasks/batches
+  queued --> running : 线程池开始调度
+  running --> succeeded : 全部成功
+  running --> partial : 部分成功
+  running --> failed : 全部失败
+  running --> cancelled : POST .../cancel
+  running --> partial : 服务重启
+  partial --> running : 重试失败项
+  failed --> running : 重试失败项
+  succeeded --> [*]
+  partial --> [*]
+  failed --> [*]
+  cancelled --> [*]
+}
+
+note bottom of Batch
+  failed = 0 为 succeeded；succeeded = 0 为 failed
+  succeeded > 0 且 failed > 0 为 partial
+  succeeded / failed 计数用 SQL 原子自增
+  终态由 _finalize_batch 统一计算；取消仅影响未开始（pending）任务
+end note
+@enduml

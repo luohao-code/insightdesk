@@ -1,0 +1,42 @@
+@startuml uml-03-sequence-batch
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 150
+skinparam sequenceMessageAlign center
+skinparam participantPadding 6
+autonumber
+
+actor "用户" as U
+participant "前端批量页\n含 SSE / 轮询" as FE
+participant "routes_tasks\ntask_service" as TS
+participant "线程池 Worker\nOCR Provider" as W
+database "SQLite\nbatches / tasks" as DB
+
+U -> FE : 选择多图并开始批量识别
+FE -> TS : POST /api/tasks/batches
+TS -> DB : 写 batches(queued)、tasks(pending)
+TS --> FE : 返回 batch_id
+FE -> TS : GET /api/tasks/stream（SSE）
+
+loop 每张图片（并发 1–8，默认 3）
+  W -> W : 识别，失败指数退避重试
+  alt 成功
+    W -> DB : succeeded 原子 +1，写 documents
+  else 重试耗尽
+    W -> DB : failed 原子 +1，记录 error
+  end
+  W --> FE : 推送 batch_update / task_* 事件
+  FE --> U : 刷新进度与任务列表
+end
+
+TS -> DB : _finalize_batch 计算终态
+TS --> FE : 终态事件
+note over FE : SSE 断线时每 4 秒轮询兜底
+
+opt 重试 / 取消
+  U -> FE : 重试失败项 / 取消批次
+  FE -> TS : POST .../retry 或 .../cancel
+  TS -> DB : 失败项重新入队 / 取消 pending
+end
+@enduml

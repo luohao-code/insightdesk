@@ -1,0 +1,54 @@
+@startuml uml-05-class-diagram
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 150
+skinparam classAttributeIconSize 0
+hide empty methods
+hide circle
+
+package "实体类（backend/models）" #F5F5FA {
+  class Document <<entity>> {
+    id / title / content
+    source_type / engine / language
+    char_count / status / favorite / version
+    batch_id / tags
+  }
+  class Batch <<entity>> {
+    id / name / status
+    total / succeeded / failed
+    concurrency / engine / options
+  }
+  class Task <<entity>> {
+    id / batch_id / document_id
+    filename / status / attempts
+    error / duration_ms
+  }
+  class AIRun <<entity>> {
+    id / document_id / action
+    provider / model / output_text
+    tokens_in / tokens_out / latency_ms
+  }
+  class WebExtraction <<entity>> {
+    id / url / final_url / title
+    author / site / content
+    word_count / status / document_id
+  }
+  class Conversation <<entity>> {
+    id / title / document_id / model
+  }
+  class Message <<entity>> {
+    id / conversation_id / role / content
+  }
+  class Setting <<entity>> {
+    key / value(JSON) / updated_at
+  }
+}
+
+Batch "1" *-- "1..*" Task : 包含
+Task "0..1" --> "0..1" Document : 识别产出
+Document "1" --> "0..*" AIRun : 加工记录
+WebExtraction "0..1" --> "0..1" Document : 转为文字资产
+Conversation "1" *-- "0..*" Message : 包含
+Document "0..1" --> "0..*" Conversation : 关联
+@enduml
