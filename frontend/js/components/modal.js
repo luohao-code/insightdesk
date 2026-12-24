@@ -240,7 +240,7 @@ export function formDialog({
       onclick: () => closeModal(),
     }),
     el("button", {
-      class: field ? "btn btn-primary" : "btn btn-primary",
+      class: "btn btn-primary",
       type: "submit",
       text: submitText,
       form: "form-dialog-form",
