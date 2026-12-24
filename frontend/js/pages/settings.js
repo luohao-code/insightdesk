@@ -764,7 +764,6 @@ export async function render(container) {
     try {
       const updated = await api.updateSettings(payload);
       values = { ...updated.values };
-      original = { ...updated.values };
       dirtyPill.hidden = true;
       applyTheme(selectedTheme);
       toastSuccess("设置已保存", "新配置对后续任务立即生效");

@@ -76,7 +76,7 @@ class OpenAICompatibleProvider(AIProvider):
         temperature: float | None = None,
         max_tokens: int | None = None,
     ) -> AIResult:
-        api_key = str(settings.get("ai_api_key") or "")
+        api_key = str(settings.get("ai_api_key") or "").strip(" \t\r\n,，;；")
         if not api_key:
             raise ProviderError("缺少 AI API Key，请在设置中配置", code="auth")
 
@@ -84,15 +84,25 @@ class OpenAICompatibleProvider(AIProvider):
         if not chosen_model:
             raise ProviderError("未指定模型名称", code="config")
 
+        temperature_value = float(
+            temperature if temperature is not None else settings.get("ai_temperature", 0.3)
+        )
+        if self.name == "zhipu" and temperature_value <= 0:
+            # 智谱 OpenAI 兼容接口不适用 temperature=0，最小使用一个极小正数。
+            temperature_value = 0.01
+
         payload = {
             "model": chosen_model,
             "messages": [{"role": message.role, "content": message.content} for message in messages],
-            "temperature": float(
-                temperature if temperature is not None else settings.get("ai_temperature", 0.3)
-            ),
+            "temperature": temperature_value,
             "max_tokens": int(max_tokens if max_tokens is not None else settings.get("ai_max_tokens", 2048)),
             "stream": False,
         }
+
+        # GLM-4.7 系列默认开启深度思考；当前应用只处理文本结果，
+        # 关闭思考可避免推理 token 占用输出额度而导致最终内容为空。
+        if chosen_model.startswith("glm-4.7"):
+            payload["thinking"] = {"type": "disabled"}
 
         started = time.perf_counter()
         response = request_json(
@@ -161,9 +171,9 @@ PRESETS: tuple[OpenAICompatibleProvider, ...] = (
     OpenAICompatibleProvider(
         name="zhipu",
         label="智谱 GLM",
-        description="智谱开放平台，GLM-4 系列模型，支持 OpenAI 兼容接口。",
+        description="智谱开放平台，GLM-4-Flash 免费模型，支持 OpenAI 兼容接口。",
         default_base_url="https://open.bigmodel.cn/api/paas/v4",
-        models=("glm-4-flash", "glm-4-air", "glm-4-plus"),
+        models=("glm-4-flash-250414", "glm-4.7-flash"),
     ),
     OpenAICompatibleProvider(
         name="qwen",

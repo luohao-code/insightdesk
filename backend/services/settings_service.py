@@ -60,6 +60,9 @@ def get_bool(db: Session, key: str, default: bool = False) -> bool:
 
 def _coerce(key: str, value):
     default = config.DEFAULT_SETTINGS[key]
+    if key in config.SECRET_SETTING_KEYS and isinstance(value, str):
+        # 复制密钥时可能顺带带入空格、换行或句末标点。
+        value = value.strip(" \t\r\n,，;；")
     if isinstance(default, bool):
         if isinstance(value, str):
             return value.strip().lower() in {"1", "true", "yes", "on"}
